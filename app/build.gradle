@@ -1,0 +1,47 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.jazrajazour.farmdefense'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.jazrajazour.farmdefense'
+        minSdk 24
+        targetSdk 35
+        versionCode Integer.parseInt(System.getenv('BUILD_NUMBER') ?: '1')
+        versionName "1.0." + (System.getenv('BUILD_NUMBER') ?: '1')
+    }
+
+    // Test signing key (same key every build so the app updates without uninstalling).
+    // Before publishing on Google Play, replace this with a private upload key.
+    signingConfigs {
+        test {
+            storeFile file('test-key.jks')
+            storePassword 'jazra1234'
+            keyAlias 'jazra'
+            keyPassword 'jazra1234'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.test
+        }
+        debug {
+            signingConfig signingConfigs.test
+        }
+    }
+
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
