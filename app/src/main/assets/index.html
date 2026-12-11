@@ -578,10 +578,10 @@ function update(dt){
  RT.customers=RT.customers.filter(c=>!c.gone);
  // villagers
  for(const v of RT.villagers){const f=G.families.find(x=>x.id===v.id);if(!f)continue;const h=BLD.house;
-  if(!f.arrived){if(goNav(v,h.x+.9,h.z-1.2,2.4,dt)){f.arrived=true;v.arrived=true;}}
+  if(!f.arrived){if(goNav(v,h.x+.9,h.z-1.2,2.4,dt)){f.arrived=true;v.arrived=true;v.moving=false;v.tx=v.x;v.tz=v.z;v.idle=0;}}
   else{const wantTalk=(curT()&&curT().k==='talk')||(G.req&&!G.req.seen);if(wantTalk){v.excl=true;}else v.excl=false;
-   if(Math.hypot(P.x-v.x,P.z-v.z)<1.6&&v.excl){if(curT()&&curT().k==='talk'){G.talked=true;card('abuBatata','R_intro');}if(G.req&&!G.req.seen){G.req.seen=true;card('abuBatata','R_food',' ('+G.req.n+' 🍖)');}}
-   if(!v.moving){v.idle=(v.idle||0)+dt;if(v.idle>4){v.idle=0;v.tx=h.x+rnd(-.5,1.6);v.tz=h.z-1.2+rnd(-.6,.6);}if(v.tx!==undefined)moveTo(v,v.tx,v.tz,1.2,dt);}else moveTo(v,v.tx,v.tz,1.2,dt);}}
+   if(Math.hypot(P.x-v.x,P.z-v.z)<2.0&&v.excl){if(curT()&&curT().k==='talk'){G.talked=true;card('abuBatata','R_intro');}if(G.req&&!G.req.seen){G.req.seen=true;card('abuBatata','R_food',' ('+G.req.n+' 🍖)');}}
+   if(v.tx===undefined||!isFinite(v.x)){v.x=h.x+.9;v.z=h.z-1.2;v.tx=v.x;v.tz=v.z;}if(!v.moving){v.idle=(v.idle||0)+dt;if(v.idle>4){v.idle=0;v.tx=h.x+rnd(-.5,1.6);v.tz=h.z-1.2+rnd(-.6,.6);}}moveTo(v,v.tx,v.tz,1.2,dt);}}
  // lumberjack (contract)
  if(G.built.lumber&&!RT.workers.length)RT.workers.push({kind:'lumber',x:BLD.lumber.x,z:BLD.lumber.z+1,face:0,walk:0,moving:false,stack:[],state:'idle',tgt:null,t:0,chop:0});
  if(G.contract>0){G.contract-=dt;if(G.contract<=0){G.contract=0;toast(L('contractEnd'));}}
