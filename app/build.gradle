@@ -11,7 +11,7 @@ android {
         minSdk 24
         targetSdk 35
         versionCode Integer.parseInt(System.getenv('BUILD_NUMBER') ?: '1')
-        versionName "1.0." + (System.getenv('BUILD_NUMBER') ?: '1')
+        versionName rootProject.file('GAME_VERSION').text.trim()
     }
 
     // Test signing key (same key every build so the app updates without uninstalling).

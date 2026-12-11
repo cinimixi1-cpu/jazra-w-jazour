@@ -28,19 +28,22 @@ jobs:
           BUILD_NUMBER: ${{ github.run_number }}
         run: gradle :app:assembleRelease --no-daemon
 
+      - name: Read game version
+        run: echo "GAME_VER=$(cat GAME_VERSION | tr -d '[:space:]')" >> $GITHUB_ENV
+
       - name: Rename APK
-        run: cp app/build/outputs/apk/release/app-release.apk JazraJazour-v${{ github.run_number }}.apk
+        run: cp app/build/outputs/apk/release/app-release.apk JazraJazour-Valley-v${{ env.GAME_VER }}.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: JazraJazour-APK
-          path: JazraJazour-v${{ github.run_number }}.apk
+          path: JazraJazour-Valley-v${{ env.GAME_VER }}.apk
 
       - name: Publish release (direct download)
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ github.run_number }}
-          name: جزرة وجزور v${{ github.run_number }}
+          tag_name: v${{ env.GAME_VER }}-b${{ github.run_number }}
+          name: "جزرة وجزور: الوادي v${{ env.GAME_VER }}"
           body: "نزّل ملف الـ APK من تحت وركّبو عالتلفون."
-          files: JazraJazour-v${{ github.run_number }}.apk
+          files: JazraJazour-Valley-v${{ env.GAME_VER }}.apk
           make_latest: true
