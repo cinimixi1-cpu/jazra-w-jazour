@@ -2,7 +2,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 /* ====================== SETTINGS ====================== */
-const SKEY='jj_valley_001';
+const SKEY='jj_valley_005';
 let SET={sound:1,music:1,vib:1,hq:0,fps:0};
 try{const s=JSON.parse(localStorage.getItem('jj_valley_set')||'null');if(s)SET=Object.assign(SET,s);}catch(e){}
 function saveSet(){try{localStorage.setItem('jj_valley_set',JSON.stringify(SET));}catch(e){}}
@@ -34,6 +34,8 @@ const SFX={
  cricket(){for(let i=0;i<3;i++)tone(4300,.025,'square',.006,null,i*.05);},
  goat(){tone(420,.3,'sawtooth',.03,380);},
  card(){tone(660,.06,'triangle',.06,880);},
+ coin(){if(lim('coin',60)){tone(1500,.06,'square',.04,2200);tone(2000,.08,'square',.035,2600,.05);}},
+ chop(){noise(.09,.2,1400);tone(220,.06,'square',.06,150);},
  swing(){if(lim('sw',80))noise(.12,.12,2600);},
  hit(){if(lim('hit',40)){noise(.08,.22,900);tone(160,.08,'square',.07,90);}},
  yelp(){tone(900,.15,'sawtooth',.06,500);tone(700,.25,'sawtooth',.05,300,.12);},

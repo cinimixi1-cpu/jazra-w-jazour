@@ -15,13 +15,13 @@ const PLACES=[
  {id:'forest',name:'غابة الصنوبر',icon:'🌲',x:FOREST.x,z:FOREST.z,t:(x,z)=>Math.hypot(x-FOREST.x,z-FOREST.z)<FOREST.r-4}];
 function regionName(x,z){for(const p of PLACES)if(p.t(x,z))return p.icon+' '+p.name;if(Math.abs(x-riverX(z))<13)return'💧 جنب النهر';if(Math.hypot(x,z)>LIMIT-8)return'⛰️ طرف الوادي';return'🌄 الوادي';}
 let G=null;
-function newGame(){return{x:13,z:33,face:Math.PI,mounted:true,hx:13,hz:33,ph:.3,day:1,found:{},intro:false,sawNight:false,zoom:0,allDone:false,denCard:false,wins:0,army:200,armyW:0,foe:250,coins:0,campBack:0,guard:null,bwins:0};}
+function newGame(){return{x:13,z:33,face:Math.PI,mounted:false,hasHorse:false,hx:0,hz:0,ph:.3,day:1,found:{},intro:false,sawNight:false,zoom:0,allDone:false,denCard:false,wins:0,army:0,armyW:0,foe:250,coins:0,campBack:0,guard:null,guardN:0,bwins:0};}
 function loadGame(){try{const s=JSON.parse(localStorage.getItem(SKEY)||'null');if(s&&typeof s.x==='number')return Object.assign(newGame(),s);}catch(e){}return newGame();}
 let NOSAVE=false;
 function saveGame(){if(!G||NOSAVE)return;try{localStorage.setItem(SKEY,JSON.stringify(G));}catch(e){}}
 G=loadGame();
 const P={x:G.x,z:G.z,face:G.face,head:G.face,walk:0,moving:false,sp:0,mounted:G.mounted};
-const HORSE={x:G.hx,z:G.hz,face:G.face,g:0,sp:0,state:G.mounted?'ridden':'idle',stuck:0,graze:0,gt:0,hp:140,max:140,hurtT:0,fleeT:0};
+const HORSE={x:G.hx,z:G.hz,face:G.face,g:0,sp:0,state:!G.hasHorse?'none':G.mounted?'ridden':'idle',stuck:0,graze:0,gt:0,hp:140,max:140,hurtT:0,fleeT:0};
 const HERO={hp:120,max:120,atkT:0,swing:0,hitT:0,hurtT:0,combo:0,lastSw:-9,spin:0,holding:false,holdT:0};
 let STATE='menu',NIGHT=0,LIGHT=1,TIME=0,SHAKE=0,ATK=false;
 let KNIGHTS=[],HYENAS=[],TEXTS=[];
@@ -56,7 +56,7 @@ $('setBtn').onclick=()=>{SFX.click();setFrom='menu';applySet();show('settings');
 $('pSetBtn').onclick=()=>{SFX.click();setFrom='pause';applySet();show('settings');};
 $('setBack').onclick=()=>{SFX.click();if(setFrom==='pause'){STATE='pause';openPause();}else goMenu();};
 document.querySelectorAll('[data-tog]').forEach(b=>b.onclick=()=>{const k=b.dataset.tog;SET[k]=SET[k]?0:1;saveSet();applySet();if(k==='music'&&musicGain)musicGain.gain.value=SET.music?.11:0;if(k==='hq')resize();SFX.click();});
-$('resetBtn').onclick=()=>{if(!confirm('أكيد بدّك تمسح كل شي وتبلّش من الأوّل؟'))return;localStorage.removeItem(SKEY);G=newGame();Object.assign(P,{x:G.x,z:G.z,face:G.face,head:G.face,mounted:true,sp:0});Object.assign(HORSE,{x:G.x,z:G.z,state:'ridden'});resetFight();UNITS=[];BATTLE.state='idle';makeKnights();saveGame();goMenu();};
+$('resetBtn').onclick=()=>{if(!confirm('أكيد بدّك تمسح كل شي وتبلّش من الأوّل؟'))return;NOSAVE=true;localStorage.removeItem(SKEY);location.reload();};
 $('pauseBtn').onclick=()=>{SFX.click();STATE='pause';joyEnd();ATK=false;openPause();saveGame();};
 $('resumeBtn').onclick=()=>{SFX.click();STATE='play';show(null);};
 $('quitBtn').onclick=()=>{SFX.click();saveGame();goMenu();};
@@ -68,7 +68,7 @@ $('igBtn').onclick=()=>openUrl('https://www.instagram.com/jazrajazour');$('ytBtn
 $('horseBtn').onclick=()=>horseBtn();
 $('zoomBtn').onclick=()=>{SFX.click();G.zoom=G.zoom?0:1;};
 $('knBtn').onclick=()=>knBtn();
-$('councilBtn').onclick=()=>openCouncil();$('councilClose').onclick=()=>closeCouncil();document.querySelectorAll('.ctab').forEach(t=>t.onclick=()=>{councilTab=t.dataset.tab;SFX.click();renderCouncil();});
+$('councilBtn').onclick=()=>openCouncil();$('ctxBtn').onclick=()=>ctxAction();$('quest').onclick=()=>{const q=QUESTS[G.q];if(q&&STATE==='play')queueCards([{av:'📜',name:q.t,text:q.d+' — الجايزة: '+costTxt(q.rw)}]);};$('councilClose').onclick=()=>closeCouncil();document.querySelectorAll('.ctab').forEach(t=>t.onclick=()=>{councilTab=t.dataset.tab;SFX.click();renderCouncil();});
 const ORD={follow:['🛡️','لحقوني','🛡️ الحرس والجيش: لحقوني!'],hold:['✋','وقفوا هون','✋ الحرس والجيش: وقفوا هون!'],attack:['🚩','هجوم!','🚩 الحرس والجيش: هجوم!']};
 function updOrderBtn(){const o=ORD[FIGHT.order];$('knBtn').textContent=o[0];$('knLbl').textContent=o[1];}
 function knBtn(){if(STATE!=='play')return;FIGHT.order=FIGHT.order==='follow'?'hold':FIGHT.order==='hold'?'attack':'follow';if(FIGHT.order==='hold')KN.hold={x:P.x,z:P.z};SFX.horn();if(FIGHT.order==='attack')SFX.shout();vib(20);updOrderBtn();toast(ORD[FIGHT.order][2],1.2);}
@@ -83,10 +83,10 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)window.onAn
 
 /* ====================== STORY CARDS ====================== */
 const INTRO=[
- {av:'🥕',name:'جزور',text:'وصلنا عالوادي يا صاحبي 🐴… ومعي خمس فرسان ما بيتركوني. من هون رح تبلّش قصّتنا.'},
- {av:'📜',name:'النسخة 0.04',text:'الضيعة صارت إلها حساب: أكل وحطب ومصاري. الناس والجيش بياكلوا كل يوم، وإذا ما عمّرت وزرعت بتجوع الضيعة. 🏛️ مجلس الضيعة بيقلّك شو لازم تعمل.'},
- {av:'⚔️',name:'المعارك',text:'وكر الضباع بآخر غابة الصنوبر، وجيش البصل الغازي مخيّم بالسهل الجنوبي حدّ طريق البحر. الغنيمة بتساعدك تدفع معاشات الجيش.'},
- {av:'👆',name:'كيف بتلعب',text:'حطّ إصبعك وحرّكو لتمشي، والكاميرا بتلفّ وراك. ⚔️ كبسة بتضرب (تلات كبسات ورا بعض = ضربة قوية)، وإذا ضلّيت كابس وتركت = ضربة أرض. 🛡️ أوامر للحرس والجيش، و🐴 الحصان.'},
+ {av:'🥕',name:'جزور',text:'وصلت عالوادي لحالي… لقيت ضيعة مهجورة، بيوتها خربانة وما فيها حدا. هون رح عمّر حياتي من الصفر.'},
+ {av:'📜',name:'النسخة 0.05',text:'ما معك حصان ولا حرس ولا جيش. اقطع شجر 🪓، لقّط توت 🫐، صيد أرانب، وصلّح البيوت 🏚️. العيل بتجي تسكن تحت حمايتك: بتشتغل وبتدفع ضريبة.'},
+ {av:'⚠️',name:'انتبه',text:'وكر الضباع بآخر غابة الصنوبر، وجيش البصل مخيّم بالسهل الجنوبي. هلّأ إنت لحالك… ما تقرّب عليهن قبل ما تقوى.'},
+ {av:'👆',name:'كيف بتلعب',text:'حرّك إصبعك لتمشي. ⚔️ بتضرب وبتقطع شجر. حدّ البيت الخربان أو أرض البنا بيطلعلك 🔨. الفقّاعات 💰🍖🪵 بتلمّها إذا مرقت حدّها أو كبستها. 📜 المهمّة عالشمال بتقلّك شو تعمل، والسهم الأصفر بيدلّك.'},
  {av:'🗺️',name:'الخريطة',text:'الخريطة فوق، كبسها لتكبر. في '+PLACES.length+' أماكن بالوادي… قدّيش فيك تكتشف؟'}];
 const CARD_MUSH=[{av:'🍄',name:'الحكيم',text:'أهلا يا غريب… نحنا عنّا صخر كتير، بس الحطب عنّا قليل. يمكن نحكي بهالشي بعدين.'}];
 const CARD_ZUC=[{av:'🥒',name:'أبو كوسا',text:'أهلا وسهلا بضيعة الكوسا! عنّا معزات وصوف… بس بيوتنا بدّها صخر لنعمّرها.'}];
@@ -108,6 +108,7 @@ function horseBtn(){if(STATE!=='play')return;audioInit();
  if(P.mounted){P.mounted=false;HORSE.state='idle';HORSE.x=P.x;HORSE.z=P.z;HORSE.face=P.face;const sx=Math.cos(P.face),sz=-Math.sin(P.face);let ok=false;
   for(const k of[1,-1]){const tx=P.x+sx*1.4*k,tz=P.z+sz*1.4*k;if(free(tx,tz,.45)&&!inWater(tx,tz)){P.x=tx;P.z=tz;ok=true;break;}}if(!ok){P.x+=Math.sin(P.face)*1.6;P.z+=Math.cos(P.face)*1.6;}
   HORSE.sp=0;SFX.step();vib(15);toast('🚶 نزلت عن الحصان',1.2);}
+ else if(HORSE.state==='none'){toast('🐴 ما عندك حصان بعد — بتشتري واحد من ضيعة الكوسا (بالنسخة الجاية)',2.4);return;}
  else if(HORSE.state==='fled'||HORSE.state==='gone'){if(fightOn()){toast('🐴 الحصان خايف… بيرجع بعد المعركة',1.6);return;}const a=Math.random()*6.28;let ok=false;for(let k=0;k<20&&!ok;k++){const tx=P.x+Math.sin(a+k)*22,tz=P.z+Math.cos(a+k)*22;if(free(tx,tz,.9)&&!inWater(tx,tz)&&Math.hypot(tx,tz)<LIMIT){HORSE.x=tx;HORSE.z=tz;ok=true;}}if(!ok){HORSE.x=P.x+3;HORSE.z=P.z;}HORSE.state='come';HORSE.stuck=0;SFX.whistle();setTimeout(()=>SFX.neigh(),450);toast('🎶 ناديت الحصان',1.2);}
  else{const d=Math.hypot(HORSE.x-P.x,HORSE.z-P.z);if(d<3.2){mount();}else{HORSE.state='come';HORSE.stuck=0;SFX.whistle();setTimeout(()=>SFX.neigh(),450);toast('🎶 ناديت الحصان',1.2);}}}
 function mount(){if(HORSE.hp<20){toast('🐴 الحصان بعدو تعبان… استنّى شوي',1.6);HORSE.state='idle';return;}P.mounted=true;HORSE.state='ridden';P.x=HORSE.x;P.z=HORSE.z;P.face=HORSE.face;SFX.neigh();vib(25);}

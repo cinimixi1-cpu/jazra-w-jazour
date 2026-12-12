@@ -13,7 +13,7 @@ function trySwing(){if(HERO.atkT>0)return;const now=TIME;HERO.combo=(now-HERO.la
 function heroHit(){const third=HERO.combo===2;const range=(P.mounted?3.0:2.3)+(third?.5:0),dmg=third?34:19,kb=third?11:5;let any=false;
  const hits=[];for(const f of foes()){const dx=f.x-P.x,dz=f.z-P.z,d=Math.hypot(dx,dz);if(d>range+(f.leader||f.cmd?.6:0))continue;if(!third&&Math.abs(angDiff(Math.atan2(dx,dz),P.face))>1.3&&d>1)continue;hits.push([d,f,dx,dz]);}
  hits.sort((a,b)=>a[0]-b[0]);let nU=0;for(const[d,f,dx,dz]of hits){if(f.side===1){if(nU>=(third?3:2))continue;nU++;}damageFoe(f,f.side===1?Math.round(dmg*.6):dmg,dx/(d||1),dz/(d||1),kb,true);any=true;}
- if(any){HITSTOP=third?.1:.055;vib(third?45:22);if(third)SHAKE=Math.max(SHAKE,.35);}}
+ if(any){HITSTOP=third?.1:.055;vib(third?45:22);if(third)SHAKE=Math.max(SHAKE,.35);}else if(gatherHit()){HITSTOP=.04;vib(15);}}
 function slam(){HERO.atkT=1.0;HERO.swing=1;HERO.combo=2;SFX.slam();SHAKE=.65;HITSTOP=.14;vib(80);const y=groundY(P.x,P.z);
  for(let i=0;i<22;i++){const a=i/22*6.28;PARTS.push({x:P.x+Math.sin(a)*1.2,y:y+.2,z:P.z+Math.cos(a)*1.2,vx:Math.sin(a)*7,vy:1.5,vz:Math.cos(a)*7,t:0,life:.45,col:[.7,.6,.45],glow:false,s:.18});}
  for(const f of foes()){const dx=f.x-P.x,dz=f.z-P.z,d=Math.hypot(dx,dz);if(d<4.2)damageFoe(f,f.side===1?28:45,dx/(d||1),dz/(d||1),12,true);}}
@@ -36,12 +36,12 @@ function slotPos(i){if(KN.circle){const a=P.face+(-1.9+[2,1,3,0,4][i]*.95);retur
 function placeKnights(){for(const k of KNIGHTS){const p=slotPos(k.i);let x=p.x,z=p.z;if(!free(x,z,.8)||inWater(x,z)){x=P.x+rnd(-2,2);z=P.z+rnd(-2,2);}k.x=x;k.z=z;k.face=P.face;}}
 const KN={circle:false,stillT:0,hold:null};
 function makeKnights(){KNIGHTS=[];const cols=[[.85,.15,.12],[.15,.35,.8],[.85,.15,.12],[.15,.35,.8],[.85,.6,.1]];const gs=G.guard||[];
- for(let i=0;i<5;i++){const g=gs[i]||{};KNIGHTS.push({i,x:P.x,z:P.z,face:P.face,g:rnd(0,6),sp:0,moving:false,hp:g.hp||120,max:120,state:g.away?'away':'ok',healAt:g.healAt||0,atkT:rnd(0,1),swing:0,flash:0,block:0,target:null,tgT:0,shield:cols[i],stuck:0,det:0,detA:0});}placeKnights();}
-function saveGuard(){G.guard=KNIGHTS.map(k=>({hp:Math.round(k.hp),away:k.state==='away'||k.state==='leaving'||k.state==='down',healAt:k.healAt}));}
+ for(let i=0;i<5;i++){const g=gs[i]||{};KNIGHTS.push({i,x:P.x,z:P.z,face:P.face,g:rnd(0,6),sp:0,moving:false,hp:g.hp||120,max:120,state:i>=(G.guardN||0)?'none':g.away?'away':'ok',healAt:g.healAt||0,atkT:rnd(0,1),swing:0,flash:0,block:0,target:null,tgT:0,shield:cols[i],stuck:0,det:0,detA:0});}placeKnights();}
+function saveGuard(){G.guard=KNIGHTS.map(k=>({none:k.state==='none',hp:Math.round(k.hp),away:k.state==='away'||k.state==='leaving'||k.state==='down',healAt:k.healAt}));}
 function guardCount(){return KNIGHTS.filter(k=>k.state==='ok').length;}
 function updateKnights(dt){const inF=fightOn();const now=G.day+G.ph;
  if(P.sp<.6)KN.stillT+=dt;else KN.stillT=0;KN.circle=KN.stillT>1.2&&!inF;
- for(const k of KNIGHTS){k.flash-=dt;k.block-=dt;k.swing=Math.max(0,k.swing-dt/.35);k.atkT-=dt;
+ for(const k of KNIGHTS){if(k.state==='none')continue;k.flash-=dt;k.block-=dt;k.swing=Math.max(0,k.swing-dt/.35);k.atkT-=dt;
   if(k.hitT>0){k.hitT-=dt;if(k.hitT<=0){const T_=k.hitTg;if(T_&&k.state==='ok'&&T_.state!=='dead'&&T_.state!=='down'&&T_.state!=='flee'){const dx=T_.x-k.x,dz=T_.z-k.z,d=Math.hypot(dx,dz);if(d<2.9){damageFoe(T_,T_.side===1?10:16,dx/(d||1),dz/(d||1),4);SFX.clash();}}}}
   if(k.state==='down'){k.downT+=dt;k.moving=false;k.sp=0;if(k.downT>2.5&&!inF){k.state='leaving';k.healAt=now+1;k.leaveT=0;k.face=Math.atan2(V0.x-k.x,V0.z-k.z);saveGuard();toast('🤕 الفارس رجع عالضيعة يتعالج بخيمة الحكيم',2.2);if(!G.woundCard){G.woundCard=true;setTimeout(()=>{if(STATE==='play')queueCards(CARD_WOUND);},2400);}}continue;}
   if(k.state==='leaving'){k.leaveT+=dt;k.sp=.8;k.g+=dt*12;k.x+=Math.sin(k.face)*9*dt;k.z+=Math.cos(k.face)*9*dt;k.moving=true;if(k.leaveT>3){k.state='away';}continue;}
@@ -67,7 +67,7 @@ function startFight(){resetFight(false);FIGHT.state='on';FIGHT.wave=1;FIGHT.spaw
 function resetFight(){HYENAS=[];FIGHT.state='idle';FIGHT.wave=0;FIGHT.spawnQ=0;FIGHT.kills=0;FIGHT.wounded=0;FIGHT.leaderOut=false;FIGHT.rage=0;FIGHT.t=0;}
 function knockOut(){const wasBattle=BATTLE.state==='on';if(wasBattle)endBattle(false,true);FIGHT.state=FIGHT.state==='on'?'lost':FIGHT.state;SFX.lose();HYENAS=[];
  const h=V0.houses[0];P.x=h.door.x;P.z=h.door.z;P.face=h.a+Math.PI;P.head=P.face;CAM.yaw=P.head;HERO.hp=HERO.max;
- if(HORSE.state==='fled'||HORSE.hp<=0){HORSE.hp=HORSE.max*.5;}P.mounted=true;HORSE.state='ridden';HORSE.x=P.x;HORSE.z=P.z;
+ if(G.hasHorse){if(HORSE.state==='fled'||HORSE.hp<=0){HORSE.hp=HORSE.max*.5;}P.mounted=true;HORSE.state='ridden';HORSE.x=P.x;HORSE.z=P.z;}else{P.mounted=false;HORSE.state='none';}
  for(const k of KNIGHTS){if(k.state==='down'){k.state='away';k.healAt=G.day+G.ph+1;}}saveGuard();placeKnights();CAM.x=P.x;CAM.z=P.z;
  queueCards([{av:'😵',name:'جزور',text:'وقعت بالمعركة… رجّعوك عالضيعة. الفرسان المجروحين بخيمة الحكيم. ارتاح، قوّي حالك، وارجع جرّب.'}]);}
 function winFight(){FIGHT.state='done';G.wins++;G.coins=(G.coins||0)+60;SFX.win();vib(60);saveGame();
@@ -115,7 +115,7 @@ const fmt=n=>Math.max(0,Math.round(n)).toLocaleString('ar-EG');
 function armyPower(){return Math.round((G.army||0)*10+guardCount()*150+HERO.max*3);}
 function foePower(){return Math.round((G.foe||0)*9+600);}
 function campAvailable(){return G.day>=(G.campBack||0);}
-function askBattle(){BATTLE.asked=true;
+function askBattle(){BATTLE.asked=true;if((G.army||0)<=0){toast('⚔️ ما عندك جيش… جيش البصل أقوى منّك بكتير. عمّر ضيعتك أوّل',2.6);return;}
  if(!campAvailable()){toast('⛺ المخيّم فاضي… جيش البصل رح يرجع بعد كم يوم',2.4);return;}
  const mp=armyPower(),fp=foePower();const adv=mp>fp*1.15?'جيشك أقوى 💪':mp<fp*.85?'جيشن أقوى… انتبه ⚠️':'القوّتين متقاربين ⚖️';
  queueCards([{av:'🧅',name:'جيش البصل الغازي',text:`جيش البصل مخيّم هون، وجايين ليغزوا الوادي. جيشك: ⚔️ ${fmt(G.army)} فارس (قوّة ${fmt(mp)}). جيشن: ⚔️ ${fmt(G.foe)} (قوّة ${fmt(fp)}). ${adv}`,

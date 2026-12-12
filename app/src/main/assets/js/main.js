@@ -35,7 +35,9 @@ function npcTarget(n,mode){const v=VBY[n.v];if(mode==='home')return n.home;if(mo
 function setMode(n,mode){n.mode=mode;const tg=npcTarget(n,mode);n.path=route(VBY[n.v],n,tg);n.wait=0;}
 function placeNPC(n,ph){const mode=npcMode(n,ph);n.mode=mode;n.path=[];if(mode==='home'){n.inside=true;n.x=n.home.x;n.z=n.home.z;}else{n.inside=false;const p=npcTarget(n,mode);n.x=p.x;n.z=p.z;}}
 function updateNPCs(dt,ph){
- for(const n of NPCS){const mode=npcMode(n,ph);
+ for(const n of NPCS){if(n.v==='jaz'&&!n.arrived){n.inside=true;continue;}
+  if(n.mode==='arrive'){n.inside=false;if(n.path.length){const p=n.path[0];if(walkTo(n,p.x,p.z,2,dt,true))n.path.shift();}else n.mode='';continue;}
+  const mode=npcMode(n,ph);
   if(mode!==n.mode){if(n.inside&&mode!=='home'){n.inside=false;n.x=n.home.x;n.z=n.home.z;}setMode(n,mode);}
   if(n.inside)continue;
   if(n.sayT>0){n.sayT-=dt;n.moving=false;n.face=turnTo(n.face,Math.atan2(P.x-n.x,P.z-n.z),dt*6);continue;}
@@ -57,7 +59,7 @@ function updateWorld(dt){TIME+=dt;G.ph+=dt/DAY_LEN;if(G.ph>=1){G.ph-=1;G.day++;d
  LIGHT=lightAt(G.ph);NIGHT=1-LIGHT;updateNPCs(dt,G.ph);
  for(const b of BIRDS){b.a+=b.sp*dt;b.ph+=dt*9;}for(const f of FLIES){f.a+=f.sp*dt;f.ph+=dt;}
  ambT-=dt;if(ambT<=0&&STATE==='play'){ambT=rnd(1.5,4);if(NIGHT<.4)SFX.bird();else if(NIGHT>.7)SFX.cricket();}}
-function update(dt){updatePlayer(dt);updateHorse(dt);updateKnights(dt);updateFight(dt);updateBattle(dt);updateWorld(dt);updateEconomy();
+function update(dt){updatePlayer(dt);updateHorse(dt);updateKnights(dt);updateFight(dt);updateBattle(dt);updateWorld(dt);updateEconomy(dt);
  {const dB=Math.hypot(P.x-BF.x,P.z-BF.z);if(BATTLE.state==='idle'&&!BATTLE.asked&&dB<26&&FIGHT.state!=='on')askBattle();if(dB>40)BATTLE.asked=false;}
  for(const p of PARTS){p.t+=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;p.vy-=12*dt;p.vx*=.96;p.vz*=.96;}PARTS=PARTS.filter(p=>p.t<p.life);
  for(const t of TEXTS)t.t+=dt;TEXTS=TEXTS.filter(t=>t.t<.9);SHAKE=Math.max(0,SHAKE-dt);
@@ -115,14 +117,14 @@ function render(dt){
  const gb=lerp(.42,1.2,sstep(.15,.7,NIGHT));for(const c of CHUNKS.values())if(c.vg&&inView(c.cx,c.cz,23))draw(c.vg,ID4,[gb,gb,gb],2);
  draw(WATER,ID4,ONE,5,1);
  const vis=(x,z,m)=>{const dx=x-CAM.x,dz=z-CAM.z;const d=Math.hypot(dx,dz);if(d>(m||fogF))return false;if(window.CAMO)return true;return dx*fx+dz*fz>-(dd+4);};
- drawBuildings(vis);
+ drawEconomy(vis);
  for(const f of FIRES){if(!vis(f.x,f.z))continue;const y=H(f.x,f.z);const s=.75+.35*sstep(.2,.7,NIGHT);for(let i=0;i<5;i++){const a=i*1.3+TIME*2;const fl=1+Math.sin(TIME*13+i*2)*.15;draw(CONE,M(T(f.x+Math.sin(a)*.15*s,y+.35+.35*s*fl,f.z+Math.cos(a)*.15*s),Sc(.28*s,.9*s*fl,.28*s)),i%2?[1,.55,.1]:[1,.82,.25],2);}draw(CONE,M(T(f.x,y+.35+.2*s,f.z),Sc(.18*s,.5*s,.18*s)),[1,.97,.7],2);}
  // horse + jazour
- if(HORSE.state!=='gone'){const hy=groundY(HORSE.x,HORSE.z);const P0=M(T(HORSE.x,hy,HORSE.z),Ry(HORSE.face));curFlash=HORSE.hurtT>0?.5:(P.mounted&&HERO.hurtT>0?.4:0);const B=horseModel(P0,{g:HORSE.g,sp:HORSE.sp,t:TIME,saddle:true,graze:HORSE.state==='idle'?HORSE.graze:0});blob(HORSE.x,hy,HORSE.z,.75,1.3,.35);
+ if(HORSE.state!=='gone'&&HORSE.state!=='none'){const hy=groundY(HORSE.x,HORSE.z);const P0=M(T(HORSE.x,hy,HORSE.z),Ry(HORSE.face));curFlash=HORSE.hurtT>0?.5:(P.mounted&&HERO.hurtT>0?.4:0);const B=horseModel(P0,{g:HORSE.g,sp:HORSE.sp,t:TIME,saddle:true,graze:HORSE.state==='idle'?HORSE.graze:0});blob(HORSE.x,hy,HORSE.z,.75,1.3,.35);
   if(P.mounted&&playing)carrotModel(M(B,T(0,1.2,-.08),Sc(.9,.9,.9)),{seated:true,reins:!inF&&HERO.swing<=0,bandana:true,cape:C.red,capeSp:HORSE.sp,sword:true,swordHand:inF||HERO.swing>0,swing:HERO.swing,t:TIME});curFlash=0;}
  if(!P.mounted&&playing){const y=groundY(P.x,P.z);curFlash=HERO.hurtT>0?.5:0;carrotModel(M(T(P.x,y,P.z),Ry(P.face+(HERO.spin>0?(1-HERO.spin)*Math.PI*2:0)),Sc(.95,.95,.95)),{bandana:true,cape:C.red,capeSp:P.sp/5,sword:true,swordHand:inF||HERO.swing>0,swing:HERO.swing,moving:P.moving,walk:P.walk,t:TIME});curFlash=0;blob(P.x,y,P.z,.45);}
  // knights
- if(playing)for(const k of KNIGHTS){if(!vis(k.x,k.z))continue;const y=groundY(k.x,k.z);curFlash=k.flash>0?.6:0;
+ if(playing)for(const k of KNIGHTS){if(k.state==='none'||!vis(k.x,k.z))continue;const y=groundY(k.x,k.z);curFlash=k.flash>0?.6:0;
   if(k.state==='away')continue;
   if(k.state==='down'){carrotModel(M(T(k.x,y-.45,k.z),Ry(k.face),Rx(-1.35),Sc(.85,.85,.85)),{helmet:true,shield:k.shield,t:TIME});curFlash=0;continue;}
   const P0=M(T(k.x,y,k.z),Ry(k.face),Sc(.92,.92,.92));const hcol=k.i%2?[.3,.2,.14]:[.62,.6,.58];
@@ -143,7 +145,7 @@ function render(dt){
  // shadows
  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);for(const[x,y,z,sx,sz,a]of blobs){gl.uniform1f(U.uA,a*(1-NIGHT*.5));draw(SLO,M(T(x,y+.05,z),Sc(sx,.001,sz)),[0,0,0],3);}gl.depthMask(true);gl.disable(gl.BLEND);
  // labels
- if(playing){for(const s of SIGNS){const d=Math.hypot(s.x-P.x,s.z-P.z);if(d<26&&vis(s.x,s.z))label(s.x,s.y,s.z,s.txt,'sign');}
+ if(playing){ecoLabels(label,vis);for(const s of SIGNS){const d=Math.hypot(s.x-P.x,s.z-P.z);if(d<26&&vis(s.x,s.z))label(s.x,s.y,s.z,s.txt,'sign');}
   for(const n of NPCS.concat(TRAV)){if(n.inside||!vis(n.x,n.z))continue;const d=Math.hypot(n.x-P.x,n.z-P.z);const y=groundY(n.x,n.z)+1.7*(n.sc||.9)/.9;
    if(n.sayT>0)label(n.x,y+.45,n.z,`<b style="color:#b2560e">${n.name}:</b> ${n.say}`,'bub');else if(d<8)label(n.x,y+.25,n.z,n.name,'nm');}
   for(const h of HYENAS){if(h.state==='dead'||h.leader||h.hp>=h.max||!vis(h.x,h.z))continue;const f=cl(h.hp/h.max,0,1);label(h.x,groundY(h.x,h.z)+1.45,h.z,`<i style="width:${(f*100).toFixed(0)}%;background:linear-gradient(#ffb36b,#e8561c)"></i>`,'bar');}
@@ -180,7 +182,9 @@ function hud(dt){if(STATE==='menu')return;
  $('flash').style.opacity=HERO.hurtT>0?1:0;
  hudT-=dt;if(hudT>0)return;hudT=.1;
  const ic=NIGHT>.6?'🌙':(G.ph>.7||G.ph<.3)?'🌅':'☀️';$('daypill').textContent=`${ic} اليوم ${G.day} · ${phaseName(G.ph)}`;
- $('horseBtn').textContent=P.mounted?'🚶':'🐴';
+ $('horseBtn').textContent=P.mounted?'🚶':'🐴';$('horseBtn').style.display=HORSE.state==='none'?'none':'flex';const gN=KNIGHTS.some(k=>k.state!=='none');$('knBtn').style.display=gN?'flex':'none';$('knLbl').style.display=gN?'block':'none';
+ const ct=ctxTarget();const cb=$('ctxBtn');cb.style.display=ct?'flex':'none';if(ct)cb.textContent=ct.k==='house'?'🔨':lvl(ct.id)?'⬆️':'🔨';
+ const q=QUESTS[G.q];const qe=$('quest');if(q&&STATE!=='menu'){qe.style.display='block';const pr=q.check?'':` <span class="qp">${questProg(q)}/${q.goal}</span>`;qe.innerHTML=`📜 ${q.t}${pr}`;}else qe.style.display='none';
  const hpE=$('hp');const showHp=fightOn()||HERO.hp<HERO.max;hpE.style.display=showHp?'block':'none';if(showHp)hpE.firstChild.style.width=(HERO.hp/HERO.max*100).toFixed(0)+'%';
  const hh=$('hhp');const showH=P.mounted&&(fightOn()||HORSE.hp<HORSE.max);hh.style.display=showH?'block':'none';if(showH)hh.firstChild.style.width=(HORSE.hp/HORSE.max*100).toFixed(0)+'%';
  $('armyPill').textContent=`⚔️ ${fmt(G.army)} · 🛡️ ${guardCount()}/5`;const dn=dayNumbers();$('resPill').innerHTML=`<span class="${dn.net.food<0&&G.res.food<-dn.net.food*2?'lo':''}">🍖 ${fmt(G.res.food)}</span> · 🪵 ${fmt(G.res.wood)} · 🪨 ${fmt(G.res.stone)} · <span class="${G.coins<20?'lo':''}">💰 ${fmt(G.coins)}</span>`;
@@ -200,6 +204,6 @@ function frame(now){let dt=Math.min(.05,(now-last)/1000);if(SET.fps){fpsN++;fpsT
  try{if(HITSTOP>0){HITSTOP-=dt;}else if(STATE==='play')update(dt);else if(STATE==='menu')updateWorld(dt*.6);
   if(toastT>0){toastT-=dt;if(toastT<=0)$('toast').classList.remove('on');}render(dt);hud(dt);}catch(err){console.error(err);}
  requestAnimationFrame(frame);}
-buildWorld();ecoInit();makeEntities();makeKnights();LIGHT=lightAt(G.ph);NIGHT=1-LIGHT;for(const n of NPCS)placeNPC(n,G.ph);
+buildWorld();ecoInit();makeEntities();restoreFamilies();makeKnights();LIGHT=lightAt(G.ph);NIGHT=1-LIGHT;for(const n of NPCS)placeNPC(n,G.ph);
 CAM.x=V0.x;CAM.z=V0.z;applySet();updOrderBtn();goMenu();requestAnimationFrame(frame);
-window.__dbg={dailyTick,dayNumbers,warnings,startBuild,openCouncil,BUILDINGS,updateEconomy,get UNITS(){return UNITS},BATTLE,startBattle,slam,get HITSTOP(){return HITSTOP},set HITSTOP(v){HITSTOP=v},askBattle,BF,CAMP,KN,saveGuard,get DRAWS(){return DRAWS},get TRIS(){return TRIS},resetD(){DRAWS=0;TRIS=0;},horseBtn,knBtn,PLACES,get G(){return G},P,HORSE,HERO,JOY,KEYS,CAM,update,render,updateWorld,setState:s=>{STATE=s;},NPCS:()=>NPCS,TRAV:()=>TRAV,KNIGHTS:()=>KNIGHTS,HYENAS:()=>HYENAS,get FIGHT(){return FIGHT},trySwing,startFight,BRIDGES,CHUNKS,H,ARENA,DEN,queueCards,show,get CARDQ(){return CARDQ},nextCard};
+window.__dbg={V0,dailyTick,dayNumbers,openCouncil,updateEconomy,repairHouse,buildOrUp,gatherHit,get NODES(){return NODES},get RABBITS(){return RABBITS},QUESTS,ctxTarget,ctxAction,hireCollector,COL,PROD,get UNITS(){return UNITS},BATTLE,startBattle,slam,get HITSTOP(){return HITSTOP},set HITSTOP(v){HITSTOP=v},askBattle,BF,CAMP,KN,saveGuard,get DRAWS(){return DRAWS},get TRIS(){return TRIS},resetD(){DRAWS=0;TRIS=0;},horseBtn,knBtn,PLACES,get G(){return G},P,HORSE,HERO,JOY,KEYS,CAM,update,render,updateWorld,setState:s=>{STATE=s;},NPCS:()=>NPCS,TRAV:()=>TRAV,KNIGHTS:()=>KNIGHTS,HYENAS:()=>HYENAS,get FIGHT(){return FIGHT},trySwing,startFight,BRIDGES,CHUNKS,H,ARENA,DEN,queueCards,show,get CARDQ(){return CARDQ},nextCard};

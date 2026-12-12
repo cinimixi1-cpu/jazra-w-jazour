@@ -196,7 +196,7 @@ function buildWorld(){
  RNG=mulberry(20261211);
  buildTerrain();
  // ---- Jazour village
- const hj=placeHouses(V0,12.5,10,.3,(x,z,r)=>houseJaz(x,z,r));V0.houses=hj;
+ const hj=placeHouses(V0,12.5,12,.25,(x,z,r)=>addCol(x,z,2.35));V0.houses=hj;
  campfireStatic(V0.x,V0.z);FIRES.push({x:V0.x,z:V0.z,v:V0});
  well(V0.x+5.5,V0.z+3.5);stall(V0.x-5.5,V0.z+4.2,Math.PI*.8,[.9,.25,.2],[.98,.95,.9]);woodpile(V0.x+5.2,V0.z-5.2,.6);
  for(const[a,d]of[[.8,7.5],[2.4,7.5],[4.0,7.5],[5.5,7.5]])lantern(V0.x+Math.sin(a)*d,V0.z+Math.cos(a)*d);
